@@ -21,3 +21,8 @@ export const analyzeNutritionLabel = (base64Image: string) =>
 
 export const analyzeFoodPhoto = (base64Image: string) =>
   invokeAiProxy({ action: 'analyzeFoodPhoto', base64Image });
+
+export const chatWithNexus = async (history: { role: 'user' | 'model'; text: string }[]): Promise<string | null> => {
+  const result = await invokeAiProxy({ action: 'chat', history });
+  return result?.text ?? null;
+};

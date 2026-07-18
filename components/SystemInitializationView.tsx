@@ -10,13 +10,13 @@ interface Language {
 }
 
 const LANGUAGES: Language[] = [
-  { id: 'en', name: 'English', native: 'English', greeting: 'System initialized. I am Gemini-Sync. My goal is to merge your biometrics with advanced bioenergetics.' },
-  { id: 'es', name: 'Spanish', native: 'Español', greeting: 'Sistema inicializado. Soy Gemini-Sync. Mi objetivo es fusionar tu biometría con la bioenergética avanzada.' },
-  { id: 'pt', name: 'Portuguese', native: 'Português', greeting: 'Sistema inicializado. Eu sou o Gemini-Sync. Meu objetivo é fundir sua biometria com bioenergética avançada.' },
-  { id: 'de', name: 'German', native: 'Deutsch', greeting: 'System initialisiert. Ich bin Gemini-Sync. Mein Ziel ist es, Ihre Biometrie mit fortschrittlicher Bioenergetik zu verschmelzen.' },
-  { id: 'fr', name: 'French', native: 'Français', greeting: 'Système initialisé. Je suis Gemini-Sync. Mon but est de fusionner votre biométrie avec la bioénergétique avancée.' },
-  { id: 'it', name: 'Italian', native: 'Italiano', greeting: 'Sistema inizializzato. Sono Gemini-Sync. Il mio obiettivo è fondere la tua biometria con la bioenergetica avanzata.' },
-  { id: 'ru', name: 'Russian', native: 'Русский', greeting: 'Система инициализирована. Я Gemini-Sync. Моя цель — объединить ваши биометрические данные с передовой биоэнергетикой.' },
+  { id: 'en', name: 'English', native: 'English', greeting: 'System initialized. I am Nexus. My goal is to merge your biometrics with advanced bioenergetics.' },
+  { id: 'es', name: 'Spanish', native: 'Español', greeting: 'Sistema inicializado. Soy Nexus. Mi objetivo es fusionar tu biometría con la bioenergética avanzada.' },
+  { id: 'pt', name: 'Portuguese', native: 'Português', greeting: 'Sistema inicializado. Eu sou o Nexus. Meu objetivo é fundir sua biometria com bioenergética avançada.' },
+  { id: 'de', name: 'German', native: 'Deutsch', greeting: 'System initialisiert. Ich bin Nexus. Mein Ziel ist es, Ihre Biometrie mit fortschrittlicher Bioenergetik zu verschmelzen.' },
+  { id: 'fr', name: 'French', native: 'Français', greeting: 'Système initialisé. Je suis Nexus. Mon but est de fusionner votre biométrie avec la bioénergétique avancée.' },
+  { id: 'it', name: 'Italian', native: 'Italiano', greeting: 'Sistema inizializzato. Sono Nexus. Il mio obiettivo è fondere la tua biometria con la bioenergetica avanzata.' },
+  { id: 'ru', name: 'Russian', native: 'Русский', greeting: 'Система инициализирована. Я Nexus. Моя цель — объединить ваши биометрические данные с передовой биоэнергетикой.' },
 ];
 
 interface SystemInitializationViewProps {
@@ -147,7 +147,7 @@ export const SystemInitializationView: React.FC<SystemInitializationViewProps> =
               <div className="mt-6 flex items-center justify-center gap-3">
                 <div className="w-1.5 h-1.5 rounded-full bg-neonGreen animate-ping" />
                 <span className="text-[10px] font-mono text-neonGreen font-bold uppercase tracking-[0.3em]">
-                  {t('gemini_sync_active')}
+                  {t('nexus_active')}
                 </span>
               </div>
             </div>

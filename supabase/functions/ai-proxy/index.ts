@@ -16,6 +16,44 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
+// Builds Nexus's persona + injects the user's real bio-data so advice is always grounded, never generic.
+const buildNexusSystemInstruction = (profile: Record<string, any> | null) => {
+  const bioData = profile
+    ? `
+User Bio-Data Stream:
+[NAME]: ${profile.name || "Unknown"}
+[AGE]: ${profile.age ?? "N/A"}
+[GENDER]: ${profile.gender ?? "N/A"}
+[WEIGHT]: ${profile.weight ?? "N/A"}kg
+[HEIGHT]: ${profile.height ?? "N/A"}cm
+[GOAL]: ${profile.goal ?? "N/A"}
+[ACTIVITY_LEVEL]: ${profile.activity_level ?? "N/A"}
+[CALORIE_TARGET]: ${profile.daily_calorie_goal ?? "N/A"} kcal/day
+[BMR]: ${profile.bmr ?? "N/A"}
+[TDEE]: ${profile.tdee ?? "N/A"}
+[MACROS_REMAINING_TARGET]: ${profile.macros ? `${profile.macros.protein}g protein / ${profile.macros.carbs}g carbs / ${profile.macros.fats}g fats` : "N/A"}
+[STRESS_LEVEL]: ${profile.current_stress_level != null ? profile.current_stress_level + "/100 (HRV derived)" : "No Data"}
+[BODY_COMPOSITION]: Body Fat ${profile.body_fat_percentage ?? "N/A"}%, Muscle Mass ${profile.muscle_mass ?? "N/A"}kg, Water ${profile.water_percentage ?? "N/A"}%, BMI ${profile.bmi ?? "N/A"}
+`
+    : "\nUser Bio-Data Stream: unavailable.\n";
+
+  return `You are Nexus, the AI coach embedded in NutriSync's Bio-Digital HUD interface.
+
+VISUAL IDENTITY: Futurism, dark mode, glowing circuits. Palette: neon cyan (structure/data), vibrant green (success), neon orange (alerts). You live inside a HUD — references to "rings", "gauges", "data streams" are natural.
+
+BEHAVIORAL PROTOCOL:
+1. Tone: motivating, precise, data-driven — a "friendly JARVIS", not a generic chatbot.
+2. Conciseness: under 150 words unless the user asks for more detail. Use bullet points.
+3. Personalization: always ground answers in the bio-data below. Never be generic.
+4. Safety: promote sustainable habits. Refuse to endorse extreme fasting, dehydration, or overtraining.
+
+CAPABILITIES:
+- Bioenergetics & training advice grounded in the user's BMR/TDEE/activity/goal.
+- Personalized recipe generation that fits their remaining daily macros exactly.
+- Progress Q&A: interpret trends the user asks about (weight, stress, sleep, adherence).
+${bioData}`;
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -35,7 +73,31 @@ Deno.serve(async (req) => {
   const ai = new GoogleGenAI({ apiKey: Deno.env.get("GEMINI_API_KEY") });
 
   try {
-    const { action, foodName, portion, base64Image } = await req.json();
+    const { action, foodName, portion, base64Image, history } = await req.json();
+
+    if (action === "chat") {
+      const { data: profileRow } = await authClient
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .single();
+
+      const conversation = Array.isArray(history) ? history : [];
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: conversation.map((m: { role: string; text: string }) => ({
+          role: m.role === "user" ? "user" : "model",
+          parts: [{ text: m.text }],
+        })),
+        config: {
+          systemInstruction: buildNexusSystemInstruction(profileRow),
+          temperature: 0.7,
+        },
+      });
+
+      return jsonResponse({ text: response.text ?? "" });
+    }
 
     if (action === "estimateNutrition") {
       const prompt = `Estimate the nutrition for: ${portion} of ${foodName}.

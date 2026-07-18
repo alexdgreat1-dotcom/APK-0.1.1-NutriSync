@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { MessageSquare, BarChart2 } from 'lucide-react';
-import { AppView, UserProfile } from '../types';
+import { BarChart2 } from 'lucide-react';
+import { AppView, UserProfile, ChatMessage } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../services/supabaseClient';
 import { saveProfile } from '../services/profileService';
+import { chatWithNexus } from '../services/aiProxyClient';
 import { Navigation } from './Navigation';
 import { MainDashboardView } from './MainDashboardView';
+import { NexusCoachView } from './NexusCoachView';
 import { SettingsView } from './SettingsView';
 import { EditProfileView } from './EditProfileView';
 import { NotificationsView } from './NotificationsView';
@@ -36,11 +38,31 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({ userProfile, onL
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [showCalorieModal, setShowCalorieModal] = useState(false);
 
+  // Vive aquí (no dentro de NexusCoachView) para que la conversación sobreviva al cambiar de pestaña.
+  const [nexusMessages, setNexusMessages] = useState<ChatMessage[]>([]);
+  const [isNexusLoading, setIsNexusLoading] = useState(false);
+
   useEffect(() => {
     supabase.auth.getUser()
       .then(({ data }) => setUserId(data.user?.id ?? null))
       .catch(() => setUserId(null));
   }, []);
+
+  const sendNexusMessage = async (text: string) => {
+    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', text };
+    const updated = [...nexusMessages, userMessage];
+    setNexusMessages(updated);
+    setIsNexusLoading(true);
+
+    const reply = await chatWithNexus(updated.map(m => ({ role: m.role, text: m.text })));
+
+    setNexusMessages(prev => [...prev, {
+      id: crypto.randomUUID(),
+      role: 'model',
+      text: reply ?? 'NEXUS_OFFLINE: no se pudo conectar. Intenta de nuevo.',
+    }]);
+    setIsNexusLoading(false);
+  };
 
   // Actualiza el estado local al instante y persiste en Supabase en segundo plano.
   const updateProfile = (partial: Partial<UserProfile>) => {
@@ -65,7 +87,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({ userProfile, onL
       )}
 
       {activeView === AppView.Coach && (
-        <PlaceholderScreen icon={MessageSquare} title="Coach_IA" />
+        <NexusCoachView messages={nexusMessages} isLoading={isNexusLoading} onSend={sendNexusMessage} />
       )}
 
       {activeView === AppView.Progress && (

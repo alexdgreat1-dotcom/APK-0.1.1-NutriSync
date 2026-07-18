@@ -36,7 +36,7 @@ export interface TranslationDict {
   nutritional_protocol: string;
   downloading_neural_assets: string;
   neural_link_established: string;
-  gemini_sync_active: string;
+  nexus_active: string;
   initialize_protocol: string;
   status_awaiting: string;
   status_syncing: string;
@@ -130,7 +130,7 @@ const translations: Record<LanguageCode, TranslationDict> = {
     nutritional_protocol: "NUTRITIONAL_PROTOCOL",
     downloading_neural_assets: "Downloading_Neural_Assets...",
     neural_link_established: "NEURAL_LINK_ESTABLISHED",
-    gemini_sync_active: "GEMINI_SYNC_ACTIVE",
+    nexus_active: "NEXUS_ACTIVE",
     initialize_protocol: "INITIALIZE PROTOCOL",
     status_awaiting: "Awaiting_Protocol",
     status_syncing: "Syncing...",
@@ -221,7 +221,7 @@ const translations: Record<LanguageCode, TranslationDict> = {
     nutritional_protocol: "PROTOCOLO_NUTRICIONAL",
     downloading_neural_assets: "Descargando_Activos_Neuronales...",
     neural_link_established: "ENLACE_NEURONAL_ESTABLECIDO",
-    gemini_sync_active: "GEMINI_SYNC_ACTIVO",
+    nexus_active: "NEXUS_ACTIVO",
     initialize_protocol: "INICIALIZAR PROTOCOLO",
     status_awaiting: "Esperando_Protocolo",
     status_syncing: "Sincronizando...",
@@ -311,7 +311,7 @@ const translations: Record<LanguageCode, TranslationDict> = {
     nutritional_protocol: "PROTOCOLO_NUTRICIONAL",
     downloading_neural_assets: "Baixando_Ativos_Neurais...",
     neural_link_established: "LINK_NEURAL_ESTABELECIDO",
-    gemini_sync_active: "GEMINI_SYNC_ATIVO",
+    nexus_active: "NEXUS_ATIVO",
     initialize_protocol: "INICIALIZAR PROTOCOLO",
     status_awaiting: "Aguardando_Protocolo",
     status_syncing: "Sincronizando...",
@@ -401,7 +401,7 @@ const translations: Record<LanguageCode, TranslationDict> = {
     nutritional_protocol: "ERNÄHRUNGS_PROTOKOLL",
     downloading_neural_assets: "Neuronale_Assets_Werden_Geladen...",
     neural_link_established: "NEURONALE_VERBINDUNG_HERGESTELLT",
-    gemini_sync_active: "GEMINI_SYNC_AKTIV",
+    nexus_active: "NEXUS_AKTIV",
     initialize_protocol: "PROTOKOLL INITIALISIEREN",
     status_awaiting: "Warte_Auf_Protokoll",
     status_syncing: "Synchronisiere...",
@@ -491,7 +491,7 @@ const translations: Record<LanguageCode, TranslationDict> = {
     nutritional_protocol: "PROTOCOLE_NUTRITIONNEL",
     downloading_neural_assets: "Téléchargement_Des_Ressources_Neuronales...",
     neural_link_established: "LIEN_NEURONAL_ÉTABLI",
-    gemini_sync_active: "GEMINI_SYNC_ACTIF",
+    nexus_active: "NEXUS_ACTIF",
     initialize_protocol: "INITIALISER PROTOCOLE",
     status_awaiting: "En_Attente_Du_Protocole",
     status_syncing: "Synchronisation...",
@@ -581,7 +581,7 @@ const translations: Record<LanguageCode, TranslationDict> = {
     nutritional_protocol: "PROTOCOLLO_NUTRIZIONALE",
     downloading_neural_assets: "Download_Risorse_Neurali...",
     neural_link_established: "COLLEGAMENTO_NEURALE_STABILITO",
-    gemini_sync_active: "GEMINI_SYNC_ATTIVO",
+    nexus_active: "NEXUS_ATTIVO",
     initialize_protocol: "INIZIALIZZA PROTOCOLLO",
     status_awaiting: "In_Attesa_Del_Protocollo",
     status_syncing: "Sincronizzazione...",
@@ -671,7 +671,7 @@ const translations: Record<LanguageCode, TranslationDict> = {
     nutritional_protocol: "ПИТАТЕЛЬНЫЙ_ПРОТОКОЛ",
     downloading_neural_assets: "Загрузка_Нейронных_Данных...",
     neural_link_established: "НЕЙРОННАЯ_СВЯЗЬ_УСТАНОВЛЕНА",
-    gemini_sync_active: "GEMINI_SYNC_АКТИВЕН",
+    nexus_active: "NEXUS_АКТИВЕН",
     initialize_protocol: "ИНИЦИАЛИЗИРОВАТЬ ПРОТОКОЛ",
     status_awaiting: "Ожидание_Протокола",
     status_syncing: "Синхронизация...",
