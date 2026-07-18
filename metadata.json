@@ -1,0 +1,8 @@
+{
+  "name": "APK 0.1.1  NutriSync",
+  "description": "A Bio-Digital Minimalist nutrition app with AI coaching, HUD-inspired UI, and personalized health tracking.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

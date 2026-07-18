@@ -1,0 +1,166 @@
+import React, { useState, useEffect } from 'react';
+import { MessageSquare, BarChart2 } from 'lucide-react';
+import { AppView, UserProfile } from '../types';
+import { useLanguage } from '../context/LanguageContext';
+import { supabase } from '../services/supabaseClient';
+import { saveProfile } from '../services/profileService';
+import { Navigation } from './Navigation';
+import { MainDashboardView } from './MainDashboardView';
+import { SettingsView } from './SettingsView';
+import { EditProfileView } from './EditProfileView';
+import { NotificationsView } from './NotificationsView';
+import { UnitPreferencesView } from './UnitPreferencesView';
+import { DeviceSync } from './DeviceSync';
+import SmartInputSystem from './SmartInputSystem';
+import { LanguageModal } from './LanguageModal';
+import { CalorieAdjustmentModal } from './CalorieAdjustmentModal';
+
+interface DashboardShellProps {
+  userProfile: UserProfile;
+  onLogout: () => void;
+  onRestartCalibration: () => void;
+}
+
+const PlaceholderScreen: React.FC<{ icon: React.ElementType; title: string }> = ({ icon: Icon, title }) => (
+  <div className="min-h-screen bg-cyber-engineered text-white flex flex-col items-center justify-center gap-4 pb-20">
+    <Icon size={40} className="text-neonGreen/60" />
+    <p className="text-xs font-mono text-white/40 uppercase tracking-widest">{title}_COMING_SOON</p>
+  </div>
+);
+
+export const DashboardShell: React.FC<DashboardShellProps> = ({ userProfile, onLogout, onRestartCalibration }) => {
+  const { language, setLanguage } = useLanguage();
+  const [profile, setProfile] = useState<UserProfile>(userProfile);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState<AppView>(AppView.Home);
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [showCalorieModal, setShowCalorieModal] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser()
+      .then(({ data }) => setUserId(data.user?.id ?? null))
+      .catch(() => setUserId(null));
+  }, []);
+
+  // Actualiza el estado local al instante y persiste en Supabase en segundo plano.
+  const updateProfile = (partial: Partial<UserProfile>) => {
+    setProfile(prev => ({ ...prev, ...partial }));
+    if (userId) saveProfile(userId, partial);
+  };
+
+  const handleNavigate = (view: AppView) => {
+    if (view === AppView.Onboarding) {
+      onRestartCalibration();
+      return;
+    }
+    setActiveView(view);
+  };
+
+  const showBottomNav = [AppView.Home, AppView.Coach, AppView.Progress, AppView.Profile].includes(activeView);
+
+  return (
+    <>
+      {activeView === AppView.Home && (
+        <MainDashboardView userProfile={profile} onNavigate={handleNavigate} />
+      )}
+
+      {activeView === AppView.Coach && (
+        <PlaceholderScreen icon={MessageSquare} title="Coach_IA" />
+      )}
+
+      {activeView === AppView.Progress && (
+        <PlaceholderScreen icon={BarChart2} title="Bio_Timeline" />
+      )}
+
+      {(activeView === AppView.Profile || activeView === AppView.Settings) && (
+        <SettingsView
+          userProfile={profile}
+          onBack={() => handleNavigate(AppView.Home)}
+          onLogout={onLogout}
+          onNavigate={handleNavigate}
+          onOpenLanguage={() => setShowLanguageModal(true)}
+          onOpenCalorieAdjustment={() => setShowCalorieModal(true)}
+          currentLanguage={language}
+          currentCalories={profile.dailyCalorieGoal}
+          onToggleSecurity={(key) => updateProfile({
+            security: { ...profile.security, [key]: !profile.security[key] },
+          })}
+        />
+      )}
+
+      {activeView === AppView.EditProfile && (
+        <EditProfileView
+          userProfile={profile}
+          onBack={() => handleNavigate(AppView.Profile)}
+          onSave={(updatedData) => {
+            updateProfile(updatedData);
+            handleNavigate(AppView.Profile);
+          }}
+        />
+      )}
+
+      {activeView === AppView.UnitPreferences && (
+        <UnitPreferencesView
+          currentUnits={profile.units}
+          onBack={() => handleNavigate(AppView.Profile)}
+          onSave={(units) => {
+            updateProfile({ units });
+            handleNavigate(AppView.Profile);
+          }}
+        />
+      )}
+
+      {activeView === AppView.Notifications && (
+        <NotificationsView
+          currentPreferences={profile.notifications}
+          onBack={() => handleNavigate(AppView.Profile)}
+          onSave={(prefs) => {
+            updateProfile({ notifications: prefs });
+            handleNavigate(AppView.Profile);
+          }}
+        />
+      )}
+
+      {activeView === AppView.DeviceConfig && (
+        <DeviceSync
+          currentUser={profile}
+          onBack={() => handleNavigate(AppView.Profile)}
+          onSyncComplete={(updatedProfile) => {
+            updateProfile(updatedProfile);
+            handleNavigate(AppView.Profile);
+          }}
+        />
+      )}
+
+      {activeView === AppView.SmartInput && (
+        <SmartInputSystem onClose={() => handleNavigate(AppView.Home)} />
+      )}
+
+      {showLanguageModal && (
+        <LanguageModal
+          currentLanguage={language}
+          onSelect={(lang) => {
+            setLanguage(lang);
+            setShowLanguageModal(false);
+          }}
+          onClose={() => setShowLanguageModal(false)}
+        />
+      )}
+
+      {showCalorieModal && (
+        <CalorieAdjustmentModal
+          userProfile={profile}
+          onClose={() => setShowCalorieModal(false)}
+          onSave={(newGoal) => {
+            updateProfile({ dailyCalorieGoal: newGoal });
+            setShowCalorieModal(false);
+          }}
+        />
+      )}
+
+      {showBottomNav && (
+        <Navigation currentView={activeView} onChangeView={handleNavigate} />
+      )}
+    </>
+  );
+};

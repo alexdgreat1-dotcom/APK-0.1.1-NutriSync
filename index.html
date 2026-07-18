@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NutriSync</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              mono: ['JetBrains Mono', 'monospace'],
+              futuristic: ['Orbitron', 'sans-serif'],
+            },
+            colors: {
+              midnight: '#050505',
+              charcoal: '#0A0A0A',
+              darkNavy: '#0D141F',
+              electricCyan: '#00FFFF',
+              neonGreen: '#00FF99',
+              surgicalBlue: '#00E5FF',
+              neonBlue: '#0066FF',
+              neonPink: '#FF00CC',
+              cobalt: '#1B4965',
+              sapphire: '#274C77',
+              burntRed: '#4D0000',
+              neonRed: '#FF3131',
+            },
+            boxShadow: {
+              'electric-cyan': '0 0 15px rgba(0, 255, 255, 0.4), 0 0 30px rgba(0, 255, 255, 0.1)',
+              'neon-green': '0 0 20px rgba(0, 255, 153, 0.5), 0 0 40px rgba(0, 255, 153, 0.2)',
+              'neon-green-vibrant': '0 0 25px rgba(0, 255, 153, 0.7), 0 0 50px rgba(0, 255, 153, 0.3)',
+              'surgical-blue': '0 0 15px rgba(0, 229, 255, 0.3)',
+              'neon-blue': '0 0 20px rgba(0, 102, 255, 0.5), 0 0 40px rgba(0, 102, 255, 0.2)',
+              'neon-pink': '0 0 15px rgba(255, 0, 204, 0.3)',
+              'neon-red': '0 0 15px rgba(255, 49, 49, 0.3)',
+              'glass-cyan': '0 8px 32px 0 rgba(0, 255, 255, 0.05)',
+            },
+            animation: {
+              'node-pulse': 'nodePulse 3s infinite',
+              'float': 'float 6s ease-in-out infinite',
+              'scan': 'scan 4s linear infinite',
+              'inner-glow': 'innerGlow 2s infinite alternate',
+              'stream': 'stream 20s linear infinite',
+              'spin-slow': 'spin 3s linear infinite',
+              'pulse-glow': 'pulseGlow 2.5s ease-in-out infinite',
+            },
+            keyframes: {
+              innerGlow: {
+                '0%': { boxShadow: 'inset 0 0 5px rgba(0, 255, 255, 0.2)' },
+                '100%': { boxShadow: 'inset 0 0 15px rgba(0, 255, 255, 0.5)' }
+              },
+              nodePulse: {
+                '0%, 100%': { opacity: '0.4', transform: 'scale(1)' },
+                '50%': { opacity: '1', transform: 'scale(1.5)', filter: 'blur(1px)' },
+              },
+              float: {
+                '0%, 100%': { transform: 'translateY(0)' },
+                '50%': { transform: 'translateY(-10px)' },
+              },
+              scan: {
+                '0%': { transform: 'translateY(-100%)' },
+                '100%': { transform: 'translateY(100vh)' },
+              },
+              stream: {
+                '0%': { transform: 'translateY(-100%)' },
+                '100%': { transform: 'translateY(100%)' }
+              },
+              pulseGlow: {
+                '0%, 100%': { boxShadow: '0 0 20px rgba(0, 255, 153, 0.5), 0 0 40px rgba(0, 255, 153, 0.2)' },
+                '50%': { boxShadow: '0 0 35px rgba(0, 255, 153, 0.8), 0 0 70px rgba(0, 255, 153, 0.4)' }
+              }
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      body {
+        background-color: #050505;
+        color: #ffffff;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      .hexagon {
+        clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      .hexagon:hover {
+        transform: scale(1.05);
+        background: rgba(0, 255, 153, 0.1);
+      }
+
+      .hexagon.active {
+        background: rgba(0, 255, 153, 0.2);
+        box-shadow: 0 0 20px rgba(0, 255, 153, 0.3);
+      }
+
+      .bg-cyber-engineered {
+        background-color: #050505;
+        background-image: 
+          radial-gradient(at 0% 0%, rgba(0, 255, 153, 0.1) 0, transparent 50%),
+          radial-gradient(at 100% 100%, rgba(0, 255, 255, 0.1) 0, transparent 50%),
+          url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h1v1H0V0zm1 1h1v1H1V1z' fill='%2300ff99' fill-opacity='0.03'/%3E%3C/svg%3E");
+        min-height: 100vh;
+        width: 100%;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .glass-panel-cyan {
+        background: rgba(10, 10, 10, 0.85);
+        backdrop-filter: blur(25px) saturate(150%);
+        -webkit-backdrop-filter: blur(25px) saturate(150%);
+        border: 1px solid rgba(0, 255, 153, 0.15);
+        box-shadow: 0 15px 50px 0 rgba(0, 0, 0, 0.9);
+        border-radius: 40px;
+        position: relative;
+      }
+
+      .cyber-input-group {
+        position: relative;
+        border: 1px solid rgba(0, 255, 153, 0.15);
+        background: rgba(0, 0, 0, 0.5);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        border-radius: 12px;
+        padding: 0 16px;
+      }
+
+      .cyber-input-group:focus-within {
+        border-color: #00FF99;
+        box-shadow: 0 0 15px rgba(0, 255, 153, 0.1);
+      }
+
+      .cyber-input-field {
+        width: 100%;
+        background: transparent;
+        border: none;
+        outline: none;
+        padding: 14px 0;
+        color: #ffffff;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 14px;
+        letter-spacing: 0.5px;
+      }
+
+      .login-btn {
+        background: #00FF99;
+        color: #000000;
+        padding: 18px;
+        text-transform: uppercase;
+        letter-spacing: 4px;
+        border: none;
+        border-radius: 12px;
+        font-weight: 900;
+        font-family: 'Orbitron', sans-serif;
+        width: 100%;
+        transition: all 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        /* Animated via tailwind class in JS */
+      }
+
+      .login-btn:hover {
+        transform: translateY(-2px);
+      }
+
+      .login-btn:active {
+        transform: translateY(1px) scale(0.98);
+      }
+
+      .secondary-btn {
+        background: transparent;
+        border: 1px solid rgba(0, 229, 255, 0.4);
+        color: #00E5FF;
+        padding: 14px;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        border-radius: 12px;
+        font-weight: 700;
+        font-family: 'JetBrains Mono', monospace;
+        width: 100%;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 10px rgba(0, 229, 255, 0.1);
+      }
+
+      .secondary-btn:hover {
+        border-color: #00E5FF;
+        box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+        background: rgba(0, 229, 255, 0.05);
+      }
+
+      .cyber-label {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 2.5px;
+        color: #00FF99;
+        opacity: 0.9;
+        margin-bottom: 6px;
+        display: block;
+        font-weight: 700;
+      }
+
+      /* Custom Cyber Slider */
+      input[type=range].cyber-slider {
+        -webkit-appearance: none;
+        width: 100%;
+        background: transparent;
+      }
+      input[type=range].cyber-slider:focus {
+        outline: none;
+      }
+      input[type=range].cyber-slider::-webkit-slider-runnable-track {
+        width: 100%;
+        height: 6px;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      input[type=range].cyber-slider::-webkit-slider-thumb {
+        height: 18px;
+        width: 18px;
+        border-radius: 50%;
+        background: #00FF99;
+        cursor: pointer;
+        -webkit-appearance: none;
+        margin-top: -7px;
+        box-shadow: 0 0 10px #00FF99, 0 0 20px rgba(0, 255, 153, 0.4);
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "@google/genai": "https://esm.sh/@google/genai",
+    "react/": "https://esm.sh/react@^19.2.4/",
+    "react": "https://esm.sh/react@^19.2.4",
+    "recharts": "https://esm.sh/recharts@^3.7.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/",
+    "lucide-react": "https://esm.sh/lucide-react@^0.564.0"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
