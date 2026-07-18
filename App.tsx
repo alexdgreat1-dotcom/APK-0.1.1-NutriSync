@@ -166,7 +166,23 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen bg-black text-white font-mono selection:bg-neonGreen/30 overflow-hidden">
+    <div className="min-h-screen w-full bg-black flex items-center justify-center md:p-6">
+      {/* Fondo ambiental — solo visible cuando el marco del dispositivo deja espacio alrededor (tablet/escritorio) */}
+      <div className="hidden md:block fixed inset-0 pointer-events-none">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(0,255,157,0.10),transparent_55%)]" />
+        <div
+          className="absolute inset-0 opacity-[0.04]"
+          style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.6) 1px, transparent 0)', backgroundSize: '32px 32px' }}
+        />
+      </div>
+
+      {/* Marco del dispositivo — en celular ocupa toda la pantalla; en pantallas grandes queda centrado como una app.
+          El transform crea un nuevo "containing block", así que todo lo que use position:fixed adentro
+          (modales, barra inferior, overlays) respeta este marco en vez de escaparse a la ventana real. */}
+      <div
+        className="relative w-full h-screen max-w-[480px] md:h-[min(960px,calc(100vh-3rem))] md:rounded-[2.5rem] md:border md:border-white/10 md:shadow-[0_0_80px_rgba(0,255,157,0.12)] overflow-hidden bg-black text-white font-mono selection:bg-neonGreen/30"
+        style={{ transform: 'translateZ(0)' }}
+      >
       {/* 3. Renderizado Condicional de Interfaces */}
 
       {currentStage === 'bootstrapping' && (
@@ -229,6 +245,7 @@ const App: React.FC = () => {
       {/* Overlay Global de Terminal para errores de sistema */}
       <div className="fixed bottom-2 left-2 text-[10px] text-gray-600 opacity-50 z-[100]">
         SYS_STATUS: {currentStage.toUpperCase()} | ENCRYPT_ENABLED: TRUE
+      </div>
       </div>
     </div>
   );
