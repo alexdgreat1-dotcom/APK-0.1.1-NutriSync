@@ -5,16 +5,40 @@
 import { GoogleGenAI, Type } from "npm:@google/genai";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// Add any other real domain (e.g. a custom domain) this app is deployed to.
+const ALLOWED_ORIGINS = [
+  "https://apk-0-1-1-nutri-sync.vercel.app",
+  "http://localhost:3000",
+];
 
-const jsonResponse = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+const buildCorsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Vary": "Origin",
+});
+
+const RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute buckets
+const RATE_LIMIT_MAX_REQUESTS = 10; // 10 calls/minute/user across all actions
+
+const MAX_HISTORY_MESSAGES = 40;
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_BASE64_IMAGE_CHARS = 8_000_000; // ~6MB decoded, generous for a phone photo
+
+const isValidHistory = (h: unknown): h is { role: string; text: string }[] =>
+  Array.isArray(h) &&
+  h.length <= MAX_HISTORY_MESSAGES &&
+  h.every(
+    (m) =>
+      m &&
+      typeof m === "object" &&
+      (m.role === "user" || m.role === "model") &&
+      typeof m.text === "string" &&
+      m.text.length > 0 &&
+      m.text.length <= MAX_MESSAGE_LENGTH,
+  );
+
+const isValidBase64Image = (img: unknown): img is string =>
+  typeof img === "string" && img.length > 0 && img.length <= MAX_BASE64_IMAGE_CHARS;
 
 // Builds Nexus's persona + injects the user's real bio-data so advice is always grounded, never generic.
 const buildNexusSystemInstruction = (profile: Record<string, any> | null) => {
@@ -55,6 +79,13 @@ ${bioData}`;
 };
 
 Deno.serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req.headers.get("Origin"));
+  const jsonResponse = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -70,23 +101,50 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
+  // Fixed-window rate limit: N requests per user per minute, enforced in Postgres so it
+  // holds across cold starts / multiple Edge Function instances (an in-memory counter would not).
+  const windowStart = new Date(Math.floor(Date.now() / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS).toISOString();
+  const { data: usageRow } = await authClient
+    .from("ai_proxy_usage")
+    .select("request_count")
+    .eq("user_id", user.id)
+    .eq("window_start", windowStart)
+    .maybeSingle();
+
+  if (usageRow) {
+    if (usageRow.request_count >= RATE_LIMIT_MAX_REQUESTS) {
+      return jsonResponse({ error: "Rate limit exceeded. Try again in a moment." }, 429);
+    }
+    await authClient
+      .from("ai_proxy_usage")
+      .update({ request_count: usageRow.request_count + 1 })
+      .eq("user_id", user.id)
+      .eq("window_start", windowStart);
+  } else {
+    await authClient
+      .from("ai_proxy_usage")
+      .insert({ user_id: user.id, window_start: windowStart, request_count: 1 });
+  }
+
   const ai = new GoogleGenAI({ apiKey: Deno.env.get("GEMINI_API_KEY") });
 
   try {
     const { action, foodName, portion, base64Image, history } = await req.json();
 
     if (action === "chat") {
+      if (!isValidHistory(history)) {
+        return jsonResponse({ error: "Invalid chat history payload" }, 400);
+      }
+
       const { data: profileRow } = await authClient
         .from("profiles")
         .select("*")
         .eq("id", user.id)
         .single();
 
-      const conversation = Array.isArray(history) ? history : [];
-
       const response = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
-        contents: conversation.map((m: { role: string; text: string }) => ({
+        contents: history.map((m) => ({
           role: m.role === "user" ? "user" : "model",
           parts: [{ text: m.text }],
         })),
@@ -100,6 +158,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "estimateNutrition") {
+      if (typeof foodName !== "string" || !foodName.trim() || typeof portion !== "string" || !portion.trim()) {
+        return jsonResponse({ error: "Invalid foodName/portion payload" }, 400);
+      }
+
       const prompt = `Estimate the nutrition for: ${portion} of ${foodName}.
 
       CRITICAL CALCULATION PROTOCOL:
@@ -134,6 +196,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "analyzeFoodPhoto") {
+      if (!isValidBase64Image(base64Image)) {
+        return jsonResponse({ error: "Invalid or oversized image payload" }, 400);
+      }
+
       const prompt = `Analyze this food image. Identify the foods present and estimate the total portion size.
 
       CRITICAL CALCULATION PROTOCOL:
@@ -178,6 +244,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "analyzeNutritionLabel") {
+      if (!isValidBase64Image(base64Image)) {
+        return jsonResponse({ error: "Invalid or oversized image payload" }, 400);
+      }
+
       const prompt = `Analyze this nutrition label image. Extract the product name (or best guess), the serving size (portion), and calories per serving.`;
       const base64Data = base64Image.split(",")[1] || base64Image;
 

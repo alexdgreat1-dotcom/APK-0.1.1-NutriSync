@@ -24,6 +24,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiCalculated, setAiCalculated] = useState(false);
   const [scanMode, setScanMode] = useState(false); // True if processing image
+  const [fileError, setFileError] = useState<string | null>(null);
 
   // --- LIQUID STATE ---
   const [liquidType, setLiquidType] = useState<'water' | 'other'>('water');
@@ -87,9 +88,18 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
     fileInputRef.current?.click();
   };
 
+  const MAX_IMAGE_SIZE_MB = 8;
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+
+    setFileError(null);
+    if (file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
+      setFileError(`Image too large (max ${MAX_IMAGE_SIZE_MB}MB).`);
+      event.target.value = '';
+      return;
+    }
 
     setScanMode(true); // Show special scanner UI
     setIsAnalyzing(true);
@@ -242,6 +252,9 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
                     <Camera size={18} className="group-hover:scale-110 transition-transform" />
                   </button>
                 </div>
+                {fileError && (
+                  <p className="text-[10px] font-mono text-red-400 mt-1">{fileError}</p>
+                )}
               </div>
 
               {/* Input: Portion */}

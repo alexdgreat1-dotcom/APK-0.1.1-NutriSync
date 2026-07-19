@@ -54,7 +54,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({ userProfile, onL
     setNexusMessages(updated);
     setIsNexusLoading(true);
 
-    const reply = await chatWithNexus(updated.map(m => ({ role: m.role, text: m.text })));
+    // Solo se envían los últimos 30 turnos: mantiene el payload liviano y dentro del límite del servidor.
+    const recentHistory = updated.slice(-30).map(m => ({ role: m.role, text: m.text }));
+    const reply = await chatWithNexus(recentHistory);
 
     setNexusMessages(prev => [...prev, {
       id: crypto.randomUUID(),

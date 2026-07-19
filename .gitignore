@@ -15,6 +15,9 @@ dist-ssr
 # AI Studio conversation export (large, not part of the app source)
 prompt_*.json
 
+# Supabase CLI local cache/state (machine-specific, created by `supabase link`/`supabase functions deploy`)
+supabase/.temp/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
