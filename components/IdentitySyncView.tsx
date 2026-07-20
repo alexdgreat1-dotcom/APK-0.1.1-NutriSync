@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { User, Mail, Lock, Eye, EyeOff, ChevronRight, ShieldCheck, CheckCircle2, Circle, Info } from 'lucide-react';
+import { User, Mail, Lock, Eye, EyeOff, ChevronRight, ShieldCheck, CheckCircle2, Circle, Info, AlertTriangle } from 'lucide-react';
+import type { AuthError } from '@supabase/supabase-js';
 import { l10n } from '../services/localizationService';
 import { LocalAuthentication } from '../services/biometricService';
 import { supabase } from '../services/supabaseClient';
@@ -11,7 +12,20 @@ interface IdentitySyncViewProps {
   onBack: () => void;
   onComplete: () => void;
   onEmailConfirmationRequired: () => void;
+  onAccountAlreadyExists: (email: string) => void;
 }
+
+// Supabase reports "this email is already registered" in two different shapes depending on
+// GoTrue version/config: either an explicit error (older/self-hosted setups), or — for a
+// *confirmed* existing user — a 200 response with a real user object but an empty
+// `identities` array and no session, specifically to avoid leaking which emails are
+// registered (see Supabase's signUp docs on email enumeration protection).
+const isAlreadyRegisteredError = (error: AuthError | null): boolean => {
+  if (!error) return false;
+  const code = (error as { code?: string }).code;
+  if (code === 'user_already_exists' || code === 'email_exists') return true;
+  return /already registered|already exists/i.test(error.message);
+};
 
 const PasswordRequirement = ({ met, text }: { met: boolean, text: string }) => (
   <div className={`flex items-center gap-2 transition-all duration-300 ${met ? 'text-neonGreen' : 'text-white/20'}`}>
@@ -26,6 +40,7 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
   onBack,
   onComplete,
   onEmailConfirmationRequired,
+  onAccountAlreadyExists,
 }) => {
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -37,6 +52,7 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
   const [hardwareError, setHardwareError] = useState(false);
   const [regError, setRegError] = useState('');
   const [pendingConfirmation, setPendingConfirmation] = useState(false);
+  const [accountExists, setAccountExists] = useState(false);
 
   const passValidation = useMemo(() => ({
     length: regData.createKey.length >= 8,
@@ -116,8 +132,24 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
       });
 
       if (error) {
+        if (isAlreadyRegisteredError(error)) {
+          setIsSyncing(false);
+          setAccountExists(true);
+          setTimeout(() => onAccountAlreadyExists(regData.email), 2500);
+          return;
+        }
         setIsSyncing(false);
         setRegError(error.message);
+        return;
+      }
+
+      // No explicit error, but a confirmed account with this email already exists — Supabase's
+      // email-enumeration protection returns a 200 with a real user object but zero identities
+      // instead of an error. Treat that identically to the explicit-error case above.
+      if (data.user && data.user.identities && data.user.identities.length === 0) {
+        setIsSyncing(false);
+        setAccountExists(true);
+        setTimeout(() => onAccountAlreadyExists(regData.email), 2500);
         return;
       }
 
@@ -138,6 +170,24 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
       setRegError('NETWORK_UNREACHABLE');
     }
   };
+
+  if (accountExists) {
+    return (
+      <div className="fixed inset-0 bg-black flex flex-col items-center justify-center p-4 z-50 overflow-hidden">
+        <div className="flex flex-col items-center gap-6 text-center max-w-xs">
+          <AlertTriangle size={64} className="text-neonRed" />
+          <div className="space-y-2">
+            <h2 className="text-xl font-mono text-neonRed font-black tracking-tighter uppercase">
+              ACCOUNT_ALREADY_EXISTS
+            </h2>
+            <p className="text-[10px] font-mono text-white/40 uppercase tracking-widest leading-relaxed">
+              Ya existe una cuenta con {regData.email}. Redirigiendo al login...
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (pendingConfirmation) {
     return (
