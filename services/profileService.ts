@@ -112,11 +112,25 @@ const profileToRow = (profile: Partial<UserProfile>): Record<string, unknown> =>
   return row;
 };
 
-export const fetchProfile = async (userId: string): Promise<UserProfile | null> => {
+export interface ProfileFetchResult {
+  profile: UserProfile;
+  // The signup DB trigger auto-provisions a bare profiles row (name/email only) for every new
+  // auth user. age/goal/bmr stay null until handleCalibrationComplete's saveProfile call in
+  // App.tsx finishes onboarding — treat that as the source of truth for "has this user actually
+  // finished onboarding", since rowToProfile silently fills those columns with placeholder
+  // defaults (25yo, 75kg, Maintain, ...) that would otherwise look like a real profile.
+  isOnboardingComplete: boolean;
+}
+
+export const fetchProfile = async (userId: string): Promise<ProfileFetchResult | null> => {
   try {
     const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
     if (error || !data) return null;
-    return rowToProfile(data as ProfileRow);
+    const row = data as ProfileRow;
+    return {
+      profile: rowToProfile(row),
+      isOnboardingComplete: row.age !== null && row.goal !== null && row.bmr !== null,
+    };
   } catch (error) {
     console.error('fetchProfile failed:', error);
     return null;

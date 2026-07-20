@@ -10,6 +10,7 @@ interface IdentitySyncViewProps {
   setRegData: (data: any) => void;
   onBack: () => void;
   onComplete: () => void;
+  onEmailConfirmationRequired: () => void;
 }
 
 const PasswordRequirement = ({ met, text }: { met: boolean, text: string }) => (
@@ -19,11 +20,12 @@ const PasswordRequirement = ({ met, text }: { met: boolean, text: string }) => (
   </div>
 );
 
-export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({ 
-  regData, 
-  setRegData, 
-  onBack, 
-  onComplete 
+export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
+  regData,
+  setRegData,
+  onBack,
+  onComplete,
+  onEmailConfirmationRequired,
 }) => {
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -34,6 +36,7 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
   const [authFailed, setAuthFailed] = useState(false);
   const [hardwareError, setHardwareError] = useState(false);
   const [regError, setRegError] = useState('');
+  const [pendingConfirmation, setPendingConfirmation] = useState(false);
 
   const passValidation = useMemo(() => ({
     length: regData.createKey.length >= 8,
@@ -106,7 +109,7 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
     setRegError('');
 
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: regData.email,
         password: regData.createKey,
         options: { data: { full_name: regData.fullName } },
@@ -118,6 +121,15 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
         return;
       }
 
+      if (!data.session) {
+        // Email confirmation is required on this project — signUp did not return a session,
+        // so there's nothing to persist biometrics/calibration against. Stop here instead of
+        // silently advancing into onboarding with no active session.
+        setIsSyncing(false);
+        setPendingConfirmation(true);
+        return;
+      }
+
       setTimeout(() => {
         onComplete();
       }, 2000);
@@ -126,6 +138,30 @@ export const IdentitySyncView: React.FC<IdentitySyncViewProps> = ({
       setRegError('NETWORK_UNREACHABLE');
     }
   };
+
+  if (pendingConfirmation) {
+    return (
+      <div className="fixed inset-0 bg-black flex flex-col items-center justify-center p-4 z-50 overflow-hidden">
+        <div className="flex flex-col items-center gap-6 text-center max-w-xs">
+          <Mail size={64} className="text-surgicalBlue" />
+          <div className="space-y-2">
+            <h2 className="text-xl font-mono text-surgicalBlue font-black tracking-tighter uppercase">
+              CONFIRM_EMAIL_REQUIRED
+            </h2>
+            <p className="text-[10px] font-mono text-white/40 uppercase tracking-widest leading-relaxed">
+              Revisa {regData.email} y confirma tu cuenta desde el enlace que te enviamos. Luego inicia sesión para continuar.
+            </p>
+          </div>
+          <button
+            onClick={onEmailConfirmationRequired}
+            className="mt-2 px-6 py-3 rounded-xl border border-surgicalBlue/30 text-surgicalBlue text-[10px] font-mono uppercase tracking-widest hover:bg-surgicalBlue/10 transition-colors"
+          >
+            {l10n.t('back_to_terminal')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (isSyncing) {
     return (
