@@ -54,6 +54,10 @@ const App: React.FC = () => {
     confirmKey: ''
   });
 
+  // Set when signUp discovers the email is already registered, so the login screen can open
+  // prefilled with it and show a clear notice instead of the user re-typing everything.
+  const [loginPrefill, setLoginPrefill] = useState<{ email: string; notice?: string } | null>(null);
+
   // Consumes the Supabase Auth link the user lands on after clicking "confirm your email"
   // (or a magic link / recovery link). Supabase's email templates can redirect back in three
   // different shapes depending on project config, so all three are handled:
@@ -115,8 +119,6 @@ const App: React.FC = () => {
         })
         .catch(() => setCurrentStage('language'));
     })();
-    // Mount-only: consumeAuthRedirect/handleLoginComplete don't depend on props/state that change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 2. Manejadores de Transición
@@ -260,6 +262,8 @@ const App: React.FC = () => {
         <LoginView
           onLogin={handleLoginComplete}
           onRegister={handleRegisterClick}
+          initialEmail={loginPrefill?.email}
+          initialNotice={loginPrefill?.notice}
         />
       )}
 
@@ -270,6 +274,10 @@ const App: React.FC = () => {
           onBack={() => setCurrentStage('language')}
           onComplete={handleIdentityComplete}
           onEmailConfirmationRequired={() => setCurrentStage('auth')}
+          onAccountAlreadyExists={(email) => {
+            setLoginPrefill({ email, notice: 'ACCOUNT_ALREADY_EXISTS_PLEASE_LOGIN' });
+            setCurrentStage('auth');
+          }}
         />
       )}
 

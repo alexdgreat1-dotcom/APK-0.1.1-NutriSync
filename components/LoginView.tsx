@@ -9,11 +9,13 @@ import { useLanguage } from '../context/LanguageContext';
 interface LoginViewProps {
   onLogin: (email: string) => void;
   onRegister: () => void;
+  initialEmail?: string;
+  initialNotice?: string;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ onLogin, onRegister }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onLogin, onRegister, initialEmail, initialNotice }) => {
   const { t } = useLanguage();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail ?? '');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -29,6 +31,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, onRegister }) => 
     supabase.auth.getSession()
       .then(({ data }) => setHasStoredSession(!!data.session))
       .catch(() => setHasStoredSession(false));
+  }, []);
+
+  // Arrives already prefilled from IdentitySyncView when signUp detected the email was taken —
+  // give the user a moment to read why they landed here before the box auto-clears.
+  useEffect(() => {
+    if (initialNotice) triggerError(initialNotice, 4000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -58,10 +67,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, onRegister }) => 
     }
   };
 
-  const triggerError = (message: string) => {
+  const triggerError = (message: string, duration = 2000) => {
     setErrorMessage(message);
     setIsError(true);
-    setTimeout(() => setIsError(false), 2000);
+    setTimeout(() => setIsError(false), duration);
   };
 
   const handleBiometric = () => {
