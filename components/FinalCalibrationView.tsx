@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  ChevronRight, 
-  Zap, 
-  Activity, 
-  Target, 
-  Flame, 
+import {
+  ChevronRight,
+  Zap,
+  Activity,
+  Target,
+  Flame,
   Move,
   Terminal,
   TrendingDown,
@@ -13,7 +13,8 @@ import {
   Footprints,
   X,
   Info,
-  AlertTriangle
+  AlertTriangle,
+  Clock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ActivityLevel, Goal, Gender } from '../types';
@@ -94,7 +95,7 @@ const GOAL_OPTIONS = [
   },
 ];
 
-// Mirrors the step ranges already described per tier above, so typing STEPS/MINUTES_WALKED
+// Mirrors the step ranges already described per tier above, so typing STEPS/the time helper
 // drives the same NEAT multiplier as picking a lifestyle card — no separate calorie term,
 // which would double-count activity already captured by the multiplier.
 const getActivityForSteps = (steps: number): ActivityLevel => {
@@ -103,6 +104,15 @@ const getActivityForSteps = (steps: number): ActivityLevel => {
   if (steps < 10000) return ActivityLevel.ModeratelyActive;
   return ActivityLevel.Active;
 };
+
+const STEPS_PER_MINUTE = 100;
+
+const QUICK_HOURS = [1, 2, 3, 4, 5];
+
+const minutesToHM = (totalMinutes: number) => ({
+  hours: Math.floor(totalMinutes / 60),
+  minutes: totalMinutes % 60,
+});
 
 export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
   userBiometrics, 
@@ -114,7 +124,11 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
   const [dailySteps, setDailySteps] = useState<string>('5000');
   const [displayCalories, setDisplayCalories] = useState(0);
   const [showStepsHelper, setShowStepsHelper] = useState(false);
-  const [walkingMinutes, setWalkingMinutes] = useState<string>('');
+  // Time-based helper, split so users think in hours/minutes instead of raw minutes.
+  // Initialized from the default 5000 steps so the calculator agrees with STEPS the moment it opens.
+  const initialHM = minutesToHM(Math.round(5000 / STEPS_PER_MINUTE));
+  const [helperHours, setHelperHours] = useState<string>(initialHM.hours.toString());
+  const [helperMinutes, setHelperMinutes] = useState<string>(initialHM.minutes.toString());
   const [activeModal, setActiveModal] = useState<ActivityLevel | null>(null);
   const [stepAlert, setStepAlert] = useState<string | null>(null);
   const [showStepsInfo, setShowStepsInfo] = useState(false);
@@ -126,7 +140,8 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
   const confirmActivity = (id: ActivityLevel) => {
     const option = LIFESTYLE_OPTIONS.find(o => o.id === id);
     if (option) {
-      // handleStepsChange derives the matching activity tier from avgSteps, keeping a single source of truth.
+      // handleStepsChange derives the matching activity tier from avgSteps, keeping a single
+      // source of truth — picking a lifestyle card is a ready-to-use default, no math required.
       handleStepsChange(option.avgSteps.toString());
     } else {
       setSelectedActivity(id);
@@ -138,23 +153,37 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
     setDailySteps(val);
     const steps = parseInt(val);
     setStepAlert(steps > 50000 ? "Extreme Load Detected. Please verify data." : null);
-    // Keep the time-based helper in sync so both fields always agree on the same value.
-    setWalkingMinutes(!isNaN(steps) ? Math.round(steps / 100).toString() : '');
+    // Keep the time-based helper in sync so STEPS, the lifestyle cards, and HOURS/MINUTES always agree.
+    if (!isNaN(steps)) {
+      const { hours, minutes } = minutesToHM(Math.round(steps / STEPS_PER_MINUTE));
+      setHelperHours(hours.toString());
+      setHelperMinutes(minutes.toString());
+    } else {
+      setHelperHours('');
+      setHelperMinutes('');
+    }
     if (!isNaN(steps) && steps >= 0) {
       setSelectedActivity(getActivityForSteps(steps));
     }
   };
 
-  const handleWalkingMinutesChange = (val: string) => {
-    setWalkingMinutes(val);
-    const minutes = parseInt(val);
-    const steps = !isNaN(minutes) ? minutes * 100 : NaN;
-    setDailySteps(!isNaN(steps) ? steps.toString() : '');
+  // Single source of truth for the HOURS/MINUTES fields and the quick-select chips: always
+  // recomputes total minutes -> steps from scratch, so the STEPS readout updates in real time
+  // no matter which of the two fields (or which shortcut button) changed.
+  const applyWalkingTime = (hoursStr: string, minutesStr: string) => {
+    setHelperHours(hoursStr);
+    setHelperMinutes(minutesStr);
+    const hours = parseInt(hoursStr) || 0;
+    const minutes = parseInt(minutesStr) || 0;
+    const totalMinutes = hours * 60 + minutes;
+    const steps = totalMinutes * STEPS_PER_MINUTE;
+    setDailySteps(steps.toString());
     setStepAlert(steps > 50000 ? "Extreme Load Detected. Please verify data." : null);
-    if (!isNaN(steps) && steps >= 0) {
-      setSelectedActivity(getActivityForSteps(steps));
-    }
+    setSelectedActivity(getActivityForSteps(steps));
   };
+
+  const handleHelperHoursChange = (val: string) => applyWalkingTime(val, helperMinutes);
+  const handleHelperMinutesChange = (val: string) => applyWalkingTime(helperHours, val);
 
   const goalAdjustment = GOAL_OPTIONS.find(o => o.id === selectedGoal)?.adjustment ?? 0;
 
@@ -323,30 +352,71 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
           {/* STEPS HELPER CALCULATOR */}
           <AnimatePresence>
             {showStepsHelper && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 className="mt-2 bg-white/5 border border-white/10 rounded-lg p-3 overflow-hidden"
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-3">
                   <span className="text-[7px] font-mono text-white/40 uppercase tracking-widest">CONVERSION_HELPER</span>
-                  <span className="text-[7px] font-mono text-neonGreen">1 MIN ≈ 100 STEPS</span>
+                  <span className="text-[7px] font-mono text-neonGreen">1 MIN ≈ {STEPS_PER_MINUTE} STEPS</span>
                 </div>
-                <div className="flex gap-2 items-center">
-                  <div className="flex-1">
-                    <input 
+
+                {/* Quick-select: one tap sets a common walking duration, no typing required. */}
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {QUICK_HOURS.map((h) => {
+                    const isActive = helperHours === h.toString() && (parseInt(helperMinutes) || 0) === 0;
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() => applyWalkingTime(h.toString(), '0')}
+                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-mono text-[8px] uppercase tracking-wider transition-all ${
+                          isActive
+                            ? 'bg-neonGreen/20 border-neonGreen text-neonGreen'
+                            : 'bg-black/40 border-white/10 text-white/50 hover:border-white/30'
+                        }`}
+                      >
+                        <Clock size={9} /> {h}H
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Hours / minutes, always 2 columns — two short numeric fields never need to
+                    reflow, so this stays safe at any real device width without a breakpoint. */}
+                <div className="grid grid-cols-2 gap-2 mb-2">
+                  <div>
+                    <label className="text-[6px] font-mono text-white/30 uppercase tracking-widest ml-1 mb-0.5 block">HOURS</label>
+                    <input
                       type="number"
-                      placeholder="MINUTES_WALKED"
-                      value={walkingMinutes}
-                      onChange={(e) => handleWalkingMinutesChange(e.target.value)}
-                      className="w-full bg-black/40 border border-white/10 rounded-lg py-2 px-3 font-mono text-[10px] text-white focus:border-neonGreen/50 focus:outline-none transition-all"
+                      min="0"
+                      placeholder="0"
+                      value={helperHours}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => handleHelperHoursChange(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-lg py-2 px-3 font-mono text-[10px] text-white text-center focus:border-neonGreen/50 focus:outline-none transition-all"
                     />
                   </div>
-                  <div className="text-white/20 font-mono text-[10px]">{'>>'}</div>
-                  <div className="flex-1 bg-neonGreen/10 border border-neonGreen/20 rounded-lg py-2 px-3 font-mono text-[10px] text-neonGreen text-center">
-                    {dailySteps || '0'} STEPS
+                  <div>
+                    <label className="text-[6px] font-mono text-white/30 uppercase tracking-widest ml-1 mb-0.5 block">MINUTES</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="59"
+                      placeholder="0"
+                      value={helperMinutes}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => handleHelperMinutesChange(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-lg py-2 px-3 font-mono text-[10px] text-white text-center focus:border-neonGreen/50 focus:outline-none transition-all"
+                    />
                   </div>
+                </div>
+
+                {/* Live result — recomputed on every keystroke/tap above. */}
+                <div className="bg-neonGreen/10 border border-neonGreen/20 rounded-lg py-2 px-3 font-mono text-[10px] text-neonGreen text-center">
+                  {'≈ '}{dailySteps || '0'} STEPS
                 </div>
               </motion.div>
             )}
