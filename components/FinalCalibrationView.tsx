@@ -199,13 +199,16 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
   const isValid = parseInt(dailySteps) >= 0;
 
   return (
-    <div className="fixed inset-0 bg-black flex flex-col items-center p-4 z-50 animate-fade-in overflow-hidden">
+    <div className="fixed inset-0 bg-black flex flex-col items-center p-4 z-50 animate-fade-in overflow-y-auto overflow-x-hidden">
       {/* Background Grid */}
-      <div className="absolute inset-0 opacity-5 pointer-events-none" 
+      <div className="absolute inset-0 opacity-5 pointer-events-none"
            style={{backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.1) 1px, transparent 0)', backgroundSize: '32px 32px'}}>
       </div>
 
-      <div className="max-w-md w-full h-full flex flex-col relative z-10 pt-2 pb-2">
+      {/* min-h-full (not h-full): lets this column grow past one screen on short viewports —
+          e.g. the on-screen keyboard opening for the steps input — instead of the fixed/hidden-
+          overflow parent silently clipping the goal picker or the FINALIZE button below it. */}
+      <div className="max-w-md w-full min-h-full flex flex-col relative z-10 pt-2 pb-2">
         
         {/* HEADER */}
         <header className="flex flex-col mb-4 shrink-0">
@@ -222,8 +225,12 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
             <span className="text-neonGreen font-bold">{'>'}</span> SELECT_DAILY_LIFESTYLE
           </label>
           
-          <div className="flex gap-3 items-start">
-            <div className="grid grid-cols-4 gap-2 flex-1">
+          {/* Stacked on phones (grid gets full width, steps input below); side-by-side from
+              sm: up. A hard 4-across grid on a narrow phone squeezes each button under ~50px,
+              which clips the SEDENTARY/MODERATE labels — 2 columns keeps every button wide
+              enough for its label at any real phone width. */}
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-start">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1">
               {LIFESTYLE_OPTIONS.map((opt) => {
                 const isSelected = selectedActivity === opt.id;
                 const Icon = opt.icon;
@@ -231,14 +238,14 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
                   <button
                     key={opt.id}
                     onClick={() => handleActivityClick(opt.id)}
-                    className={`flex flex-col items-center justify-center p-2 rounded-xl border transition-all duration-300 aspect-square relative ${
-                      isSelected 
-                        ? 'bg-[#00FF9D]/10 border-[#00FF9D] text-[#00FF9D] shadow-neon-green-vibrant' 
+                    className={`flex flex-col items-center justify-center gap-2 p-2 min-h-[64px] rounded-xl border transition-all duration-300 relative ${
+                      isSelected
+                        ? 'bg-[#00FF9D]/10 border-[#00FF9D] text-[#00FF9D] shadow-neon-green-vibrant'
                         : 'bg-white/5 border-white/10 text-white/30 hover:border-white/20'
                     }`}
                   >
                     <Icon size={18} className={isSelected ? 'animate-pulse' : ''} />
-                    <span className="text-[7px] font-mono mt-2 font-bold tracking-tighter">{opt.label}</span>
+                    <span className="text-[7px] font-mono font-bold tracking-tighter text-center">{opt.label}</span>
                     <div className="absolute top-1 right-1 opacity-40">
                       <Info size={8} />
                     </div>
@@ -248,7 +255,7 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
             </div>
 
             {/* DAILY STEPS INPUT */}
-            <div className="w-24 space-y-1.5">
+            <div className="w-full sm:w-24 space-y-1.5">
               <div className="relative">
                 <label className="text-[7px] font-mono text-white/30 uppercase tracking-widest flex items-center gap-1 ml-1">
                   <Footprints size={8} /> STEPS
@@ -435,11 +442,11 @@ export const FinalCalibrationView: React.FC<FinalCalibrationViewProps> = ({
                   <div className={`p-2 rounded-lg border ${isSelected ? borderClass : 'border-white/5'} transition-colors`}>
                     <Icon size={18} className={isSelected ? 'animate-pulse' : ''} />
                   </div>
-                  <div className="flex flex-col text-left">
-                    <span className={`text-[10px] font-mono font-black tracking-widest uppercase ${isSelected ? 'text-white' : 'text-white/40'}`}>
+                  <div className="flex flex-col text-left min-w-0">
+                    <span className={`text-[10px] font-mono font-black tracking-widest uppercase truncate ${isSelected ? 'text-white' : 'text-white/40'}`}>
                       {opt.label}
                     </span>
-                    <span className={`text-[8px] font-mono lowercase tracking-tight ${isSelected ? 'text-white/60' : 'text-white/10'}`}>
+                    <span className={`text-[8px] font-mono lowercase tracking-tight truncate ${isSelected ? 'text-white/60' : 'text-white/10'}`}>
                       {opt.desc}
                     </span>
                   </div>
