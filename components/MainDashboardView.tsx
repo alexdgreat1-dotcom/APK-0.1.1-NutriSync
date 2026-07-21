@@ -16,43 +16,56 @@ import {
 import { UserProfile, AppView, FoodEntry } from '../types';
 import { CircularProgress } from './CircularProgress';
 import { HydrationHistoryModal } from './HydrationHistoryModal';
+import { addFoodEntry, aggregateEntries, deleteFoodEntry, fetchEntriesForDate, updateFoodEntry } from '../services/foodEntriesService';
 
 interface MainDashboardViewProps {
   userProfile: UserProfile;
+  userId: string | null;
   onNavigate: (view: AppView) => void;
 }
 
-export const MainDashboardView: React.FC<MainDashboardViewProps> = ({ userProfile, onNavigate }) => {
-  const [hydrationEntries, setHydrationEntries] = useState<FoodEntry[]>([]);
+export const MainDashboardView: React.FC<MainDashboardViewProps> = ({ userProfile, userId, onNavigate }) => {
+  const [todayEntries, setTodayEntries] = useState<FoodEntry[]>([]);
   const [showHydrationHistory, setShowHydrationHistory] = useState(false);
-  const waterIntake = hydrationEntries.reduce((sum, e) => sum + (e.volumeMl || 0), 0);
+
+  useEffect(() => {
+    if (!userId) return;
+    fetchEntriesForDate(userId, new Date()).then(setTodayEntries);
+  }, [userId]);
+
+  const hydrationEntries = todayEntries.filter(e => e.isBeverage);
+  const totals = aggregateEntries(todayEntries);
+  const waterIntake = totals.waterMl;
   const waterGoal = userProfile.hydrationGoal || 3000;
   const waterPercentage = Math.min((waterIntake / waterGoal) * 100, 100);
 
-  const addHydration = (volumeMl: number) => {
-    setHydrationEntries(prev => [...prev, {
-      id: crypto.randomUUID(),
+  const addHydration = async (volumeMl: number) => {
+    if (!userId) return;
+    const created = await addFoodEntry(userId, {
       name: 'Water',
       calories: 0,
-      timestamp: new Date(),
+      macros: { protein: 0, carbs: 0, fats: 0 },
       volumeMl,
       isBeverage: true,
-    }]);
+      source: 'manual',
+    });
+    if (created) setTodayEntries(prev => [created, ...prev]);
   };
 
-  const deleteHydrationEntry = (id: string) => {
-    setHydrationEntries(prev => prev.filter(e => e.id !== id));
+  const deleteHydrationEntry = async (id: string) => {
+    setTodayEntries(prev => prev.filter(e => e.id !== id));
+    await deleteFoodEntry(id);
   };
 
-  const updateHydrationEntry = (id: string, volumeMl: number) => {
-    setHydrationEntries(prev => prev.map(e => (e.id === id ? { ...e, volumeMl } : e)));
+  const updateHydrationEntry = async (id: string, volumeMl: number) => {
+    setTodayEntries(prev => prev.map(e => (e.id === id ? { ...e, volumeMl } : e)));
+    await updateFoodEntry(id, { volumeMl });
   };
 
-  // Mock data for macros
   const consumedMacros = {
-    protein: 85,
-    carbs: 140,
-    fats: 42
+    protein: totals.protein,
+    carbs: totals.carbs,
+    fats: totals.fats,
   };
 
   const macroGoals = userProfile.macros;
@@ -138,7 +151,7 @@ export const MainDashboardView: React.FC<MainDashboardViewProps> = ({ userProfil
               </svg>
               
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-futuristic text-white">1240</span>
+                <span className="text-3xl font-futuristic text-white">{Math.max(Math.round(userProfile.dailyCalorieGoal - totals.calories), 0)}</span>
                 <span className="text-[8px] font-mono text-white/40 tracking-widest uppercase">Kcal_Left</span>
               </div>
             </div>
