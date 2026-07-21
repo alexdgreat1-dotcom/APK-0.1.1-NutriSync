@@ -3,9 +3,11 @@ import { X, Sparkles, Check, Loader2, Camera, Aperture, Leaf, Zap, Droplets, Gla
 import { estimateNutrition, analyzeFoodPhoto } from '../services/aiProxyClient';
 import { Macronutrients } from '../types';
 
+export type FoodEntrySource = 'manual' | 'ai_text' | 'ai_photo';
+
 interface AddFoodModalProps {
   onClose: () => void;
-  onAdd: (name: string, calories: number, macros?: Macronutrients, volumeMl?: number, isBeverage?: boolean) => void;
+  onAdd: (name: string, calories: number, macros: Macronutrients, volumeMl: number, isBeverage: boolean, source: FoodEntrySource) => void;
 }
 
 export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) => {
@@ -25,6 +27,10 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
   const [aiCalculated, setAiCalculated] = useState(false);
   const [scanMode, setScanMode] = useState(false); // True if processing image
   const [fileError, setFileError] = useState<string | null>(null);
+  // Tracks which AI method last populated the numbers, so handleSave can record an accurate
+  // `source` — cleared back to null whenever the user manually edits a value, since that means
+  // whatever's being saved is no longer purely AI-estimated.
+  const [lastAiMethod, setLastAiMethod] = useState<FoodEntrySource | null>(null);
 
   // --- LIQUID STATE ---
   const [liquidType, setLiquidType] = useState<'water' | 'other'>('water');
@@ -53,18 +59,19 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
     
     const queryPortion = portion.trim() || '1 serving';
     const result = await estimateNutrition(foodName, queryPortion);
-    
+
     if (result) {
       if (result.calories) setCalories(result.calories);
-      
+
       // Auto-fill Macros from AI Text Estimate
       if (result.macros) {
         setProtein(result.macros.protein);
         setCarbs(result.macros.carbs);
         setFats(result.macros.fats);
       }
-      
+
       setAiCalculated(true);
+      setLastAiMethod('ai_text');
     }
     setIsAnalyzing(false);
   };
@@ -76,9 +83,10 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
     
     const queryPortion = drinkVolume ? `${drinkVolume}ml` : '1 serving';
     const result = await estimateNutrition(drinkName, queryPortion);
-    
+
     if (result && result.calories !== undefined) {
       setDrinkCalories(result.calories);
+      setLastAiMethod('ai_text');
     }
     setIsAnalyzing(false);
   };
@@ -109,7 +117,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
       const base64String = reader.result as string;
       
       const result = await analyzeFoodPhoto(base64String);
-      
+
       if (result) {
         if (result.foodName) setFoodName(result.foodName);
         if (result.portion) setPortion(result.portion);
@@ -120,6 +128,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
            setFats(result.macros.fats);
         }
         setAiCalculated(true);
+        setLastAiMethod('ai_photo');
       }
       setIsAnalyzing(false);
       setScanMode(false);
@@ -128,6 +137,8 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
   };
 
   const handleSave = () => {
+    const source: FoodEntrySource = lastAiMethod ?? 'manual';
+
     if (activeTab === 'food') {
       if (foodName && calories !== '') {
         const macros: Macronutrients = {
@@ -136,19 +147,20 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
            fats: Number(fats) || 0
         };
         // Save Food: Volume 0, isBeverage false
-        onAdd(foodName, Number(calories), macros, 0, false);
+        onAdd(foodName, Number(calories), macros, 0, false, source);
       }
     } else {
       if (drinkName && drinkVolume !== '') {
          // Save Drink: Pass volume, isBeverage true
          // Macros are 0 by default for drinks unless specified (could add fields later)
-         const macros: Macronutrients = { protein: 0, carbs: 0, fats: 0 }; 
+         const macros: Macronutrients = { protein: 0, carbs: 0, fats: 0 };
          onAdd(
-            drinkName, 
-            Number(drinkCalories) || 0, 
-            macros, 
-            Number(drinkVolume), 
-            true
+            drinkName,
+            Number(drinkCalories) || 0,
+            macros,
+            Number(drinkVolume),
+            true,
+            source
          );
       }
     }
@@ -292,6 +304,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
                         onChange={(e) => {
                           setCalories(e.target.value === '' ? '' : Number(e.target.value));
                           setAiCalculated(false);
+                          setLastAiMethod(null);
                         }}
                         placeholder="0"
                         className={`w-full h-full bg-neon-card border rounded-lg p-2 text-sm text-white focus:outline-none focus:ring-1 transition-all font-sans placeholder-gray-600 ${
@@ -438,7 +451,10 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({ onClose, onAdd }) =>
                           <input
                             type="number"
                             value={drinkCalories}
-                            onChange={(e) => setDrinkCalories(e.target.value === '' ? '' : Number(e.target.value))}
+                            onChange={(e) => {
+                              setDrinkCalories(e.target.value === '' ? '' : Number(e.target.value));
+                              setLastAiMethod(null);
+                            }}
                             disabled={liquidType === 'water'}
                             placeholder="0"
                             className={`w-full h-full border rounded-lg p-2 text-sm text-white focus:outline-none transition-all font-sans ${

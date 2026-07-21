@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart2 } from 'lucide-react';
-import { AppView, UserProfile, ChatMessage } from '../types';
+import { AppView, UserProfile, ChatMessage, Macronutrients } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../services/supabaseClient';
 import { saveProfile } from '../services/profileService';
@@ -13,9 +13,10 @@ import { EditProfileView } from './EditProfileView';
 import { NotificationsView } from './NotificationsView';
 import { UnitPreferencesView } from './UnitPreferencesView';
 import { DeviceSync } from './DeviceSync';
-import SmartInputSystem from './SmartInputSystem';
+import { AddFoodModal, FoodEntrySource } from './AddFoodModal';
 import { LanguageModal } from './LanguageModal';
 import { CalorieAdjustmentModal } from './CalorieAdjustmentModal';
+import { addFoodEntry } from '../services/foodEntriesService';
 
 interface DashboardShellProps {
   userProfile: UserProfile;
@@ -72,6 +73,22 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({ userProfile, onL
     if (userId) saveProfile(userId, partial);
   };
 
+  // MainDashboardView fetches "today's entries" on its own mount effect, and it unmounts while
+  // AddFoodModal is open (separate AppView branch) — so navigating back to Home after saving
+  // naturally remounts it with fresh data. No extra refetch signal needed here.
+  const handleAddFood = async (
+    name: string,
+    calories: number,
+    macros: Macronutrients,
+    volumeMl: number,
+    isBeverage: boolean,
+    source: FoodEntrySource,
+  ) => {
+    if (!userId) return;
+    await addFoodEntry(userId, { name, calories, macros, volumeMl, isBeverage, source });
+    handleNavigate(AppView.Home);
+  };
+
   const handleNavigate = (view: AppView) => {
     if (view === AppView.Onboarding) {
       onRestartCalibration();
@@ -85,7 +102,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({ userProfile, onL
   return (
     <>
       {activeView === AppView.Home && (
-        <MainDashboardView userProfile={profile} onNavigate={handleNavigate} />
+        <MainDashboardView userProfile={profile} userId={userId} onNavigate={handleNavigate} />
       )}
 
       {activeView === AppView.Coach && (
@@ -157,7 +174,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({ userProfile, onL
       )}
 
       {activeView === AppView.SmartInput && (
-        <SmartInputSystem onClose={() => handleNavigate(AppView.Home)} />
+        <AddFoodModal onClose={() => handleNavigate(AppView.Home)} onAdd={handleAddFood} />
       )}
 
       {showLanguageModal && (
